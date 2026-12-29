@@ -16,6 +16,7 @@ struct Index {
   @State private selectedCategory: string = '全部';
   @State private cartItems: CartItem[] = [];
   @State private orders: Order[] = [];
+  @State private isSavingOrder: boolean = false;
 
   private categories: string[] = ['全部', '人气奶茶', '醇香奶茶', '鲜果茶'];
 
@@ -48,13 +49,21 @@ struct Index {
     this.pathStack.pushPath({ name: 'OrderHistory' });
   }
 
-  private completeOrder(): void {
-    if (this.cartItems.length === 0) {
+  private async completeOrder(): Promise<void> {
+    if (this.isSavingOrder || this.cartItems.length === 0) {
       return;
     }
     const order: Order = createOrder(this.cartItems);
     const updatedOrders: Order[] = [order, ...this.orders];
-    saveOrders(this.getUIContext().getHostContext() as common.UIAbilityContext, updatedOrders);
+    this.isSavingOrder = true;
+    try {
+      await saveOrders(this.getUIContext().getHostContext() as common.UIAbilityContext, updatedOrders);
+    } catch (_error) {
+      this.getUIContext().getPromptAction().showToast({ message: '订单保存失败，请重试' });
+      return;
+    } finally {
+      this.isSavingOrder = false;
+    }
     this.orders = updatedOrders;
     this.cartItems = [];
     this.pathStack.clear(false);
@@ -312,6 +321,7 @@ struct Index {
     } else if (name === 'OrderConfirm') {
       OrderConfirmPage({
         items: this.cartItems,
+        isSavingOrder: this.isSavingOrder,
         onBack: () => this.pathStack.pop(),
         onPay: () => this.completeOrder()
       })
@@ -512,6 +522,7 @@ struct CartPage {
 @Component
 struct OrderConfirmPage {
   @Prop items: CartItem[];
+  @Prop isSavingOrder: boolean;
   onBack: () => void = () => {};
   onPay: () => void = () => {};
 
@@ -527,6 +538,7 @@ struct OrderConfirmPage {
             .fontSize(32)
             .fontColor('#433A33')
             .width(42)
+            .enabled(!this.isSavingOrder)
             .onClick(() => this.onBack())
           Text('确认订单')
             .fontSize(18)
@@ -591,12 +603,13 @@ struct OrderConfirmPage {
             .fontWeight(FontWeight.Bold)
             .fontColor('#A94F35')
           Blank()
-          Text('模拟支付')
+          Text(this.isSavingOrder ? '保存中…' : '模拟支付')
             .fontSize(15)
             .fontColor('#FFFFFF')
             .padding({ left: 28, right: 28, top: 13, bottom: 13 })
             .backgroundColor('#51443B')
             .borderRadius(24)
+            .enabled(!this.isSavingOrder)
             .onClick(() => this.onPay())
         }
         .width('100%')
@@ -608,6 +621,7 @@ struct OrderConfirmPage {
       .backgroundColor('#FAF8F5')
     }
     .hideTitleBar(true)
+    .onBackPressed(() => this.isSavingOrder)
   }
 }
 

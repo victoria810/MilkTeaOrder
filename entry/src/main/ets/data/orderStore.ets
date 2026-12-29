@@ -16,10 +16,11 @@ export const loadOrders = (context: common.UIAbilityContext): Order[] => {
   }
 };
 
-export const saveOrders = (context: common.UIAbilityContext, orders: Order[]): void => {
-  const store: preferences.Preferences = preferences.getPreferencesSync(context, { name: STORE_NAME });
-  store.putSync(ORDERS_KEY, JSON.stringify(orders));
-  store.flushSync();
+export const saveOrders = async (context: common.UIAbilityContext, orders: Order[]): Promise<void> => {
+  const options: preferences.Options = { name: STORE_NAME };
+  const store: preferences.Preferences = await preferences.getPreferences(context, options);
+  await store.put(ORDERS_KEY, JSON.stringify(orders));
+  await store.flush();
 };
 
 export const createOrder = (items: CartItem[]): Order => {
